@@ -1,0 +1,10 @@
+{
+  "name": "maplibre-geojson-draw-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A static MapLibre coordinate entry demo that exports drawn features as GeoJSON.",
+  "type": "module",
+  "scripts": {
+    "dev": "python3 -m http.server 5173"
+  }
+}

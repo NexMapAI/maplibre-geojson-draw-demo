@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MapLibre GeoJSON Draw Demo</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/maplibre-gl@5.19.0/dist/maplibre-gl.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/@watergis/maplibre-gl-terradraw@1.13.2/dist/maplibre-gl-terradraw.css"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        color: #17202a;
+        background: #f5f7f9;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-height: 100vh;
+        margin: 0;
+        display: grid;
+        place-items: center;
+        background:
+          linear-gradient(135deg, rgba(22, 115, 255, 0.08), transparent 38%),
+          linear-gradient(315deg, rgba(25, 160, 120, 0.1), transparent 42%),
+          #f5f7f9;
+      }
+
+      main {
+        width: min(920px, calc(100vw - 32px));
+      }
+
+      .launcher {
+        display: grid;
+        gap: 20px;
+        padding: 32px;
+        border: 1px solid #d7dde5;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.92);
+        box-shadow: 0 18px 50px rgba(27, 38, 49, 0.12);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(28px, 4vw, 44px);
+        line-height: 1.08;
+        letter-spacing: 0;
+      }
+
+      .summary {
+        margin: 0;
+        max-width: 680px;
+        color: #53606f;
+        font-size: 16px;
+        line-height: 1.65;
+      }
+
+      .primary-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      button {
+        min-height: 40px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        padding: 0 14px;
+        font: inherit;
+        font-weight: 650;
+        cursor: pointer;
+      }
+
+      button:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid rgba(31, 111, 235, 0.28);
+        outline-offset: 2px;
+      }
+
+      .button-primary {
+        background: #1f6feb;
+        color: #fff;
+      }
+
+      .button-secondary {
+        border-color: #c7d0dc;
+        background: #fff;
+        color: #253241;
+      }
+
+      .button-danger {
+        border-color: #f1b8ad;
+        background: #fff6f4;
+        color: #a33120;
+      }
+
+      .output-preview {
+        min-height: 150px;
+        margin: 0;
+        overflow: auto;
+        border: 1px solid #d7dde5;
+        border-radius: 8px;
+        padding: 14px;
+        background: #101923;
+        color: #d8e4f0;
+        font-family:
+          "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        font-size: 12px;
+        line-height: 1.55;
+        white-space: pre-wrap;
+      }
+
+      dialog {
+        width: min(1180px, calc(100vw - 28px));
+        height: min(760px, calc(100vh - 28px));
+        padding: 0;
+        overflow: hidden;
+        border: 1px solid #cbd4df;
+        border-radius: 8px;
+        color: inherit;
+        background: #fff;
+        box-shadow: 0 24px 90px rgba(16, 25, 35, 0.35);
+      }
+
+      dialog::backdrop {
+        background: rgba(16, 25, 35, 0.48);
+      }
+
+      .editor-shell {
+        height: 100%;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+      }
+
+      .editor-bar {
+        min-height: 56px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 10px 14px;
+        border-bottom: 1px solid #dce2ea;
+        background: #fff;
+      }
+
+      .editor-title {
+        min-width: 0;
+        display: grid;
+        gap: 2px;
+      }
+
+      .editor-title strong {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .status {
+        color: #667485;
+        font-size: 13px;
+      }
+
+      .editor-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
+      .editor-body {
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(360px, 1fr) minmax(320px, 420px);
+      }
+
+      #map {
+        min-width: 0;
+        min-height: 0;
+      }
+
+      .geojson-panel {
+        min-width: 0;
+        min-height: 0;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        border-left: 1px solid #dce2ea;
+        background: #fafbfc;
+      }
+
+      .panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px 12px 10px;
+        border-bottom: 1px solid #e3e8ef;
+      }
+
+      .panel-header h2 {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.3;
+        letter-spacing: 0;
+      }
+
+      .panel-badge {
+        flex: 0 0 auto;
+        border-radius: 999px;
+        padding: 4px 9px;
+        background: #eaf6f1;
+        color: #156d55;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      textarea {
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        resize: none;
+        border: 0;
+        padding: 12px;
+        background: #101923;
+        color: #dbe7f4;
+        font-family:
+          "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        font-size: 12px;
+        line-height: 1.55;
+      }
+
+      .panel-footer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 10px 12px;
+        border-top: 1px solid #e3e8ef;
+        background: #fff;
+      }
+
+      .toast {
+        position: fixed;
+        right: 18px;
+        bottom: 18px;
+        max-width: min(360px, calc(100vw - 36px));
+        transform: translateY(18px);
+        opacity: 0;
+        pointer-events: none;
+        border-radius: 6px;
+        padding: 10px 12px;
+        background: #152233;
+        color: #fff;
+        font-size: 14px;
+        transition:
+          opacity 160ms ease,
+          transform 160ms ease;
+      }
+
+      .toast[data-visible="true"] {
+        transform: translateY(0);
+        opacity: 1;
+      }
+
+      @media (max-width: 860px) {
+        body {
+          place-items: stretch;
+        }
+
+        main {
+          width: 100%;
+          padding: 12px;
+        }
+
+        .launcher {
+          padding: 22px;
+        }
+
+        dialog {
+          width: 100vw;
+          height: 100vh;
+          max-width: none;
+          max-height: none;
+          border-radius: 0;
+        }
+
+        .editor-body {
+          grid-template-columns: 1fr;
+          grid-template-rows: minmax(320px, 58%) minmax(260px, 42%);
+        }
+
+        .geojson-panel {
+          border-left: 0;
+          border-top: 1px solid #dce2ea;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="launcher" aria-labelledby="page-title">
+        <h1 id="page-title">MapLibre 坐标录入 Demo</h1>
+        <p class="summary">
+          弹窗内可画点、线和面，右侧实时同步 GeoJSON。保存后结果会回填到页面。
+        </p>
+        <div class="primary-actions">
+          <button class="button-primary" id="open-editor" type="button">
+            打开坐标录入
+          </button>
+          <button class="button-secondary" id="copy-saved" type="button">
+            复制已保存 GeoJSON
+          </button>
+        </div>
+        <pre class="output-preview" id="saved-output">尚未保存 GeoJSON。</pre>
+      </section>
+    </main>
+
+    <dialog id="coordinate-dialog">
+      <div class="editor-shell">
+        <header class="editor-bar">
+          <div class="editor-title">
+            <strong>坐标编辑器</strong>
+            <span class="status" id="editor-status">等待初始化地图</span>
+          </div>
+          <div class="editor-actions">
+            <button class="button-secondary" id="sync-geojson" type="button">
+              同步 GeoJSON
+            </button>
+            <button class="button-primary" id="save-geojson" type="button">
+              保存
+            </button>
+            <button class="button-secondary" id="close-editor" type="button">
+              关闭
+            </button>
+          </div>
+        </header>
+
+        <div class="editor-body">
+          <div id="map" aria-label="MapLibre 绘制地图"></div>
+          <aside class="geojson-panel">
+            <div class="panel-header">
+              <h2>GeoJSON</h2>
+              <span class="panel-badge" id="feature-count">0 features</span>
+            </div>
+            <textarea id="geojson-output" spellcheck="false"></textarea>
+            <div class="panel-footer">
+              <button class="button-secondary" id="copy-geojson" type="button">
+                复制
+              </button>
+              <button class="button-secondary" id="download-geojson" type="button">
+                下载
+              </button>
+              <button class="button-danger" id="clear-features" type="button">
+                清空绘制
+              </button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "maplibre-gl": "https://esm.sh/maplibre-gl@5.19.0?bundle"
+        }
+      }
+    </script>
+    <script type="module">
+      import maplibregl from "maplibre-gl";
+      import { MaplibreTerradrawControl } from "https://unpkg.com/@watergis/maplibre-gl-terradraw@1.13.2/dist/maplibre-gl-terradraw.es.js";
+      if (!maplibregl) {
+        throw new Error("MapLibre GL JS failed to load.");
+      }
+
+      const EMPTY_GEOJSON = {
+        type: "FeatureCollection",
+        features: [],
+      };
+
+      const dialog = document.querySelector("#coordinate-dialog");
+      const openEditorButton = document.querySelector("#open-editor");
+      const closeEditorButton = document.querySelector("#close-editor");
+      const syncButton = document.querySelector("#sync-geojson");
+      const saveButton = document.querySelector("#save-geojson");
+      const copyButton = document.querySelector("#copy-geojson");
+      const copySavedButton = document.querySelector("#copy-saved");
+      const downloadButton = document.querySelector("#download-geojson");
+      const clearFeaturesButton = document.querySelector("#clear-features");
+      const geojsonOutput = document.querySelector("#geojson-output");
+      const savedOutput = document.querySelector("#saved-output");
+      const featureCount = document.querySelector("#feature-count");
+      const editorStatus = document.querySelector("#editor-status");
+      const toast = document.querySelector("#toast");
+
+      let map;
+      let drawControl;
+      let syncTimer;
+      let lastSavedGeojson = structuredClone(EMPTY_GEOJSON);
+
+      geojsonOutput.value = JSON.stringify(EMPTY_GEOJSON, null, 2);
+
+      function showToast(message) {
+        toast.textContent = message;
+        toast.dataset.visible = "true";
+        window.clearTimeout(showToast.timeout);
+        showToast.timeout = window.setTimeout(() => {
+          toast.dataset.visible = "false";
+        }, 1800);
+      }
+
+      function syncGeojson() {
+        if (!drawControl) return EMPTY_GEOJSON;
+
+        const features = drawControl.getFeatures();
+        const featureTotal = features.features?.length ?? 0;
+        geojsonOutput.value = JSON.stringify(features, null, 2);
+        featureCount.textContent = `${featureTotal} feature${featureTotal === 1 ? "" : "s"}`;
+        editorStatus.textContent =
+          featureTotal === 0 ? "可在地图上开始绘制" : "GeoJSON 已同步";
+
+        return features;
+      }
+
+      function startAutoSync() {
+        window.clearInterval(syncTimer);
+        syncTimer = window.setInterval(syncGeojson, 700);
+      }
+
+      function stopAutoSync() {
+        window.clearInterval(syncTimer);
+      }
+
+      function initMap() {
+        if (map) {
+          map.resize();
+          startAutoSync();
+          return;
+        }
+
+        editorStatus.textContent = "正在初始化地图";
+
+        map = new maplibregl.Map({
+          container: "map",
+          style: "https://demotiles.maplibre.org/style.json",
+          center: [121.4737, 31.2304],
+          zoom: 11,
+          pitch: 0,
+        });
+
+        map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
+        map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
+
+        drawControl = new MaplibreTerradrawControl({
+          modes: ["point", "linestring", "polygon", "select", "delete"],
+          open: true,
+          showDeleteConfirmation: true,
+          adapterOptions: {
+            coordinatePrecision: 6,
+          },
+        });
+
+        map.addControl(drawControl, "top-left");
+
+        map.once("load", () => {
+          editorStatus.textContent = "可在地图上开始绘制";
+          map.resize();
+          syncGeojson();
+          startAutoSync();
+        });
+      }
+
+      async function copyText(text) {
+        try {
+          if (!navigator.clipboard?.writeText) {
+            throw new Error("Clipboard API is unavailable.");
+          }
+
+          await navigator.clipboard.writeText(text);
+          showToast("已复制");
+        } catch {
+          const helper = document.createElement("textarea");
+          helper.value = text;
+          helper.readOnly = true;
+          helper.style.position = "fixed";
+          helper.style.left = "-9999px";
+          document.body.append(helper);
+          helper.select();
+
+          const copied = document.execCommand("copy");
+          helper.remove();
+          showToast(copied ? "已复制" : "复制失败，可手动选中文本");
+        }
+      }
+
+      openEditorButton.addEventListener("click", () => {
+        dialog.showModal();
+        window.requestAnimationFrame(initMap);
+      });
+
+      closeEditorButton.addEventListener("click", () => {
+        stopAutoSync();
+        dialog.close();
+      });
+
+      dialog.addEventListener("close", stopAutoSync);
+
+      syncButton.addEventListener("click", () => {
+        syncGeojson();
+        showToast("GeoJSON 已同步");
+      });
+
+      saveButton.addEventListener("click", () => {
+        const latestGeojson = syncGeojson();
+        lastSavedGeojson = latestGeojson;
+        savedOutput.textContent = JSON.stringify(latestGeojson, null, 2);
+        showToast("已保存到页面");
+      });
+
+      copyButton.addEventListener("click", () => copyText(geojsonOutput.value));
+
+      copySavedButton.addEventListener("click", () => {
+        copyText(JSON.stringify(lastSavedGeojson, null, 2));
+      });
+
+      downloadButton.addEventListener("click", () => {
+        const blob = new Blob([geojsonOutput.value], {
+          type: "application/geo+json;charset=utf-8",
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "maplibre-drawn-features.geojson";
+        link.click();
+        URL.revokeObjectURL(url);
+      });
+
+      clearFeaturesButton.addEventListener("click", () => {
+        if (!drawControl) return;
+
+        if (typeof drawControl.clearFeatures === "function") {
+          drawControl.clearFeatures();
+        } else {
+          const terraDraw = drawControl.getTerraDrawInstance?.();
+          terraDraw?.clear?.();
+        }
+
+        syncGeojson();
+        showToast("已清空绘制");
+      });
+    </script>
+  </body>
+</html>
